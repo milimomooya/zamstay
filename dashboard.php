@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 ?>
 
-<main class="main-content">
+<main class="main-content <?= $role === 'admin' ? 'admin-page' : '' ?>">
     <?php if ($msg): ?>
         <div class="alert alert-success">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -310,28 +310,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reportsList = $reportsStmt->fetchAll();
         ?>
 
+        <section class="admin-hero">
+            <div>
+                <span class="admin-eyebrow">ZAMSTAY ADMIN CONSOLE</span>
+                <h2>Operations overview</h2>
+                <p>Review listings, verify identities, and keep the marketplace safe.</p>
+            </div>
+            <div class="admin-hero-actions">
+                <a href="houses.php" class="btn btn-secondary btn-sm">View marketplace</a>
+                <a href="logout.php" class="btn btn-danger btn-sm">Sign out</a>
+            </div>
+        </section>
+
         <!-- Admin Overview Metrics -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
-            <div class="card" style="padding: 1.25rem; text-align: center;">
+            <div class="card admin-stat" style="padding: 1.25rem; text-align: center;">
                 <div style="font-size: 1.8rem; font-weight: 800; color: var(--accent-emerald);"><?= $totUsers ?></div>
                 <div style="font-size: 0.85rem; color: var(--text-secondary);">Total Registered Users</div>
             </div>
-            <div class="card" style="padding: 1.25rem; text-align: center;">
+            <div class="card admin-stat" style="padding: 1.25rem; text-align: center;">
                 <div style="font-size: 1.8rem; font-weight: 800; color: #818cf8;"><?= $totHouses ?></div>
                 <div style="font-size: 0.85rem; color: var(--text-secondary);">Boarding House Listings</div>
             </div>
-            <div class="card" style="padding: 1.25rem; text-align: center;">
+            <div class="card admin-stat" style="padding: 1.25rem; text-align: center;">
                 <div style="font-size: 1.8rem; font-weight: 800; color: var(--accent-amber);"><?= count($pendingHouses) ?></div>
                 <div style="font-size: 0.85rem; color: var(--text-secondary);">Pending House Approvals</div>
             </div>
-            <div class="card" style="padding: 1.25rem; text-align: center;">
+            <div class="card admin-stat" style="padding: 1.25rem; text-align: center;">
                 <div style="font-size: 1.8rem; font-weight: 800; color: #f43f5e;"><?= count($pendingVerifs) ?></div>
                 <div style="font-size: 0.85rem; color: var(--text-secondary);">Pending Verifications</div>
             </div>
         </div>
 
         <!-- Pending House Approvals Table -->
-        <h2 style="font-size: 1.4rem; font-weight: 800; margin-bottom: 1rem;">Boarding House Moderation Queue</h2>
+        <div class="admin-section-heading" id="listings"><div><span>MODERATION</span><h2>Boarding house approvals</h2></div><span class="admin-count"><?= count($pendingHouses) ?> pending</span></div>
         <?php if (empty($pendingHouses)): ?>
             <div class="card" style="padding: 1.5rem; text-align: center; margin-bottom: 2.5rem; color: var(--accent-emerald);">
                 ✓ Moderation Queue Clean! All house listings are approved.
@@ -379,7 +391,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <!-- Identity Verification Requests Table -->
-        <h2 style="font-size: 1.4rem; font-weight: 800; margin-bottom: 1rem;">Identity Verification Requests</h2>
+        <div class="admin-section-heading" id="verifications"><div><span>TRUST & SAFETY</span><h2>Identity verification</h2></div><span class="admin-count"><?= count($pendingVerifs) ?> pending</span></div>
         <?php if (empty($pendingVerifs)): ?>
             <div class="card" style="padding: 1.5rem; text-align: center; margin-bottom: 2.5rem; color: var(--text-secondary);">
                 No pending identity verification requests.
@@ -428,7 +440,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <!-- Flagged Safety Reports Queue -->
-        <h2 style="font-size: 1.4rem; font-weight: 800; margin-bottom: 1rem;">Flagged Safety & Content Reports</h2>
+        <div class="admin-section-heading" id="reports"><div><span>MODERATION</span><h2>Flagged safety reports</h2></div><span class="admin-count"><?= count(array_filter($reportsList, fn($report) => $report['status'] === 'pending')) ?> open</span></div>
         <div class="table-container">
             <table class="table">
                 <thead>

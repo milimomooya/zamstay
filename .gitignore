@@ -8,7 +8,7 @@ config/credentials.php
 # Runtime data and logs
 *.log
 zamstay.sqlite
-uploads/
+uploads/*
 !uploads/
 !uploads/verification/
 !uploads/verification/.htaccess
