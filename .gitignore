@@ -9,6 +9,9 @@ config/credentials.php
 *.log
 zamstay.sqlite
 uploads/
+!uploads/
+!uploads/verification/
+!uploads/verification/.htaccess
 
 # Dependencies
 vendor/
