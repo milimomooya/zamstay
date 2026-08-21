@@ -1,0 +1,21 @@
+# Environment variables and local credentials
+.env
+.env.*
+!.env.example
+config/*local*.php
+config/credentials.php
+
+# Runtime data and logs
+*.log
+zamstay.sqlite
+uploads/
+
+# Dependencies
+vendor/
+node_modules/
+
+# IDE and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
