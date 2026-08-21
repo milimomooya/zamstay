@@ -16,8 +16,11 @@ function storeUpload(array $file, string $category, array $allowedTypes, int $ma
 
     $relativeDir = 'uploads/' . $category;
     $absoluteDir = __DIR__ . '/../' . $relativeDir;
-    if (!is_dir($absoluteDir) && !mkdir($absoluteDir, 0755, true) && !is_dir($absoluteDir)) {
+    if (!is_dir($absoluteDir) && !mkdir($absoluteDir, 0775, true) && !is_dir($absoluteDir)) {
         throw new RuntimeException('Upload storage is unavailable. Please contact support.');
+    }
+    if (!is_writable($absoluteDir)) {
+        throw new RuntimeException('Upload storage is not writable by the web server. Please contact support.');
     }
     $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
     if (!move_uploaded_file($file['tmp_name'], $absoluteDir . '/' . $filename)) {
