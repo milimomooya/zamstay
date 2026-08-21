@@ -300,6 +300,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php
         $totUsers = $db->query("SELECT COUNT(*) FROM users")->fetchColumn();
         $totHouses = $db->query("SELECT COUNT(*) FROM boarding_houses")->fetchColumn();
+        $totBookings = $db->query("SELECT COUNT(*) FROM bookings")->fetchColumn();
+        $totVerified = $db->query("SELECT COUNT(*) FROM users WHERE is_verified = 1")->fetchColumn();
         $pendingHousesStmt = $db->query("SELECT h.*, u.full_name as owner_name FROM boarding_houses h JOIN users u ON h.owner_id = u.id WHERE h.status = 'pending'");
         $pendingHouses = $pendingHousesStmt->fetchAll();
 
@@ -308,6 +310,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $reportsStmt = $db->query("SELECT r.*, u.full_name as reporter_name FROM reports r JOIN users u ON r.reporter_id = u.id ORDER BY r.created_at DESC");
         $reportsList = $reportsStmt->fetchAll();
+        $recentUsers = $db->query("SELECT full_name, email, role, is_verified, created_at FROM users ORDER BY created_at DESC LIMIT 5")->fetchAll();
+
+        $activity = [];
+        $activityQueries = [
+            'listings' => ['table' => 'boarding_houses', 'date' => 'created_at'],
+            'bookings' => ['table' => 'bookings', 'date' => 'created_at'],
+            'logins' => ['table' => 'login_logs', 'date' => 'login_time'],
+        ];
+        for ($offset = 6; $offset >= 0; $offset--) {
+            $dayStart = new DateTimeImmutable('today -' . $offset . ' days');
+            $dayEnd = $dayStart->modify('+1 day');
+            $point = ['label' => $dayStart->format('D'), 'listings' => 0, 'bookings' => 0, 'logins' => 0];
+            foreach ($activityQueries as $key => $query) {
+                $activityStmt = $db->prepare("SELECT COUNT(*) FROM {$query['table']} WHERE {$query['date']} >= :start AND {$query['date']} < :end");
+                $activityStmt->execute([':start' => $dayStart->format('Y-m-d H:i:s'), ':end' => $dayEnd->format('Y-m-d H:i:s')]);
+                $point[$key] = (int) $activityStmt->fetchColumn();
+            }
+            $activity[] = $point;
+        }
         ?>
 
         <section class="admin-hero">
@@ -340,7 +361,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div style="font-size: 1.8rem; font-weight: 800; color: #f43f5e;"><?= count($pendingVerifs) ?></div>
                 <div style="font-size: 0.85rem; color: var(--text-secondary);">Pending Verifications</div>
             </div>
+            <div class="card admin-stat" style="padding: 1.25rem; text-align: center;">
+                <div style="font-size: 1.8rem; font-weight: 800; color: #38bdf8;"><?= $totBookings ?></div>
+                <div style="font-size: 0.85rem; color: var(--text-secondary);">Total Bookings</div>
+            </div>
+            <div class="card admin-stat" style="padding: 1.25rem; text-align: center;">
+                <div style="font-size: 1.8rem; font-weight: 800; color: #c084fc;"><?= $totVerified ?></div>
+                <div style="font-size: 0.85rem; color: var(--text-secondary);">Verified Users</div>
+            </div>
         </div>
+
+        <section class="admin-analytics-grid">
+            <div class="card admin-chart-card">
+                <div class="admin-card-heading"><div><span>LAST 7 DAYS</span><h2>Platform activity</h2></div><span class="admin-live-dot">● Live</span></div>
+                <div class="admin-chart-wrap"><canvas id="adminActivityChart" height="230" aria-label="Seven day platform activity graph"></canvas></div>
+                <div class="admin-chart-legend"><span><i class="legend-listings"></i>Listings</span><span><i class="legend-bookings"></i>Bookings</span><span><i class="legend-logins"></i>Logins</span></div>
+            </div>
+            <div class="card admin-recent-card">
+                <div class="admin-card-heading"><div><span>ACCOUNT ACTIVITY</span><h2>Recently joined</h2></div><span class="admin-count"><?= $totUsers ?> total</span></div>
+                <div class="admin-user-list">
+                    <?php foreach ($recentUsers as $recentUser): ?>
+                        <div class="admin-user-row"><div class="admin-user-initial"><?= strtoupper(substr($recentUser['full_name'], 0, 1)) ?></div><div><strong><?= htmlspecialchars($recentUser['full_name']) ?></strong><small><?= htmlspecialchars($recentUser['email']) ?></small></div><span class="role-tag role-<?= htmlspecialchars($recentUser['role']) ?>"><?= strtoupper(htmlspecialchars($recentUser['role'])) ?></span></div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </section>
+        <script>
+        (() => {
+            const canvas = document.getElementById('adminActivityChart');
+            if (!canvas) return;
+            const data = <?= json_encode($activity, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            const ctx = canvas.getContext('2d');
+            const colors = { listings: '#10b981', bookings: '#38bdf8', logins: '#c084fc' };
+            const draw = () => {
+                const ratio = window.devicePixelRatio || 1, width = canvas.clientWidth, height = canvas.clientHeight;
+                canvas.width = width * ratio; canvas.height = height * ratio; ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+                ctx.clearRect(0, 0, width, height);
+                const pad = { top: 12, right: 12, bottom: 28, left: 28 }, chartW = width - pad.left - pad.right, chartH = height - pad.top - pad.bottom;
+                const max = Math.max(1, ...data.flatMap(point => [point.listings, point.bookings, point.logins]));
+                ctx.font = '11px Plus Jakarta Sans, sans-serif'; ctx.textAlign = 'center';
+                ctx.strokeStyle = 'rgba(148,163,184,.15)'; ctx.fillStyle = '#64748b';
+                for (let row = 0; row <= 3; row++) { const y = pad.top + chartH - (chartH * row / 3); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke(); ctx.fillText(Math.round(max * row / 3), 14, y + 4); }
+                Object.keys(colors).forEach(key => { ctx.strokeStyle = colors[key]; ctx.lineWidth = 2.5; ctx.beginPath(); data.forEach((point, index) => { const x = pad.left + chartW * index / (data.length - 1); const y = pad.top + chartH - (point[key] / max) * chartH; index ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); data.forEach((point, index) => { const x = pad.left + chartW * index / (data.length - 1); const y = pad.top + chartH - (point[key] / max) * chartH; ctx.fillStyle = colors[key]; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill(); }); });
+                ctx.fillStyle = '#64748b'; data.forEach((point, index) => ctx.fillText(point.label, pad.left + chartW * index / (data.length - 1), height - 8));
+            }; draw(); window.addEventListener('resize', draw);
+        })();
+        </script>
 
         <!-- Pending House Approvals Table -->
         <div class="admin-section-heading" id="listings"><div><span>MODERATION</span><h2>Boarding house approvals</h2></div><span class="admin-count"><?= count($pendingHouses) ?> pending</span></div>
